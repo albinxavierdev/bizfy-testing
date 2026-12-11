@@ -29,6 +29,8 @@ import Label from "@/components/ui/Label.vue";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import YamlEditor from "@/components/YamlEditor.vue";
+import CaseDetailsPanel from "@/components/CaseDetailsPanel.vue";
+import type { ICaseMeta } from "@/components/CaseDetailsPanel.vue";
 import UserAvatar from "@/components/UserAvatar.vue";
 
 const route = useRoute();
@@ -42,6 +44,17 @@ const form = ref({
   moduleId: typeof route.query.module === "string" ? route.query.module : "",
   name: "",
   yaml: "",
+});
+const meta = ref<ICaseMeta>({
+  description: "",
+  preconditions: "",
+  expectedResult: "",
+  notes: "",
+  priority: "medium",
+  lifecycle: "active",
+  tags: "",
+  referenceUrl: "",
+  changeNote: "",
 });
 const check = ref<{ ok: boolean; message: string | null; tests: string[] } | null>(null);
 const problem = ref("");
@@ -74,6 +87,17 @@ async function load(): Promise<void> {
     const loaded = (await api("GET", `/api/cases/${caseId.value}`, testCaseAnswerSchema)).case;
     saved.value = loaded;
     form.value = { moduleId: loaded.moduleId, name: loaded.name, yaml: loaded.yaml };
+    meta.value = {
+      description: loaded.description,
+      preconditions: loaded.preconditions,
+      expectedResult: loaded.expectedResult,
+      notes: loaded.notes,
+      priority: loaded.priority,
+      lifecycle: loaded.lifecycle,
+      tags: loaded.tags.join(", "),
+      referenceUrl: loaded.referenceUrl,
+      changeNote: "",
+    };
   }
 }
 
@@ -86,12 +110,26 @@ async function validate(): Promise<void> {
 
 async function save(): Promise<ITestCase | null> {
   problem.value = "";
-  const parsed = saveTestCaseBodySchema.safeParse(form.value);
+  const parsed = saveTestCaseBodySchema.safeParse({
+    ...form.value,
+    description: meta.value.description,
+    preconditions: meta.value.preconditions,
+    expectedResult: meta.value.expectedResult,
+    notes: meta.value.notes,
+    priority: meta.value.priority,
+    lifecycle: meta.value.lifecycle,
+    tags: meta.value.tags
+      .split(/[,\s]+/)
+      .map((tag) => tag.trim())
+      .filter((tag) => tag !== ""),
+    referenceUrl: meta.value.referenceUrl.trim(),
+    changeNote: meta.value.changeNote,
+  });
   if (!parsed.success) {
     problem.value =
       form.value.name.trim() === ""
         ? "Give the test case a name."
-        : "Choose a module and write the YAML.";
+        : (parsed.error.issues[0]?.message ?? "Choose a module and write the YAML.");
     return null;
   }
   busy.value = true;
@@ -100,6 +138,7 @@ async function save(): Promise<ITestCase | null> {
       ? await api("POST", `/api/cases/${caseId.value}`, testCaseAnswerSchema, parsed.data)
       : await api("POST", "/api/cases", testCaseAnswerSchema, parsed.data);
     saved.value = result.case;
+    meta.value.changeNote = "";
     check.value = null;
     if (!caseId.value) {
       await router.replace(`/tests/${result.case.id}`);
@@ -347,4 +386,6 @@ onMounted(load);
       </div>
     </section>
   </Card>
+
+  <CaseDetailsPanel v-model="meta" :saved="saved" :can-edit="canEdit" />
 </template>

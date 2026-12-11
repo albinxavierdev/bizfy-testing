@@ -4,6 +4,9 @@ import { loadSession, useAuth } from "@/lib/auth";
 import AdminPage from "@/pages/AdminPage.vue";
 import ActivityLogsPage from "@/pages/ActivityLogsPage.vue";
 import ApiKeysPage from "@/pages/ApiKeysPage.vue";
+import DashboardPage from "@/pages/DashboardPage.vue";
+import IssueDetailPage from "@/pages/IssueDetailPage.vue";
+import IssuesPage from "@/pages/IssuesPage.vue";
 import ModuleDetailPage from "@/pages/ModuleDetailPage.vue";
 import ModulesPage from "@/pages/ModulesPage.vue";
 import RunDetailPage from "@/pages/RunDetailPage.vue";
@@ -19,14 +22,17 @@ export const router = createRouter({
     {
       path: "/",
       component: AppLayout,
-      redirect: "/modules",
+      redirect: "/dashboard",
       children: [
+        { path: "dashboard", component: DashboardPage, meta: { title: "Dashboard" } },
         { path: "modules", component: ModulesPage, meta: { title: "Modules" } },
         { path: "modules/:id", component: ModuleDetailPage, meta: { title: "Module" } },
         { path: "tests", component: TestsPage, meta: { title: "Test cases" } },
         { path: "tests/:id", component: TestEditorPage, meta: { title: "Test case" } },
         { path: "runs", component: RunsPage, meta: { title: "Runs" } },
         { path: "runs/:id", component: RunDetailPage, meta: { title: "Run" } },
+        { path: "issues", component: IssuesPage, meta: { title: "Open issues" } },
+        { path: "issues/:id", component: IssueDetailPage, meta: { title: "Issue" } },
         { path: "api-keys", component: ApiKeysPage, meta: { title: "API keys" } },
         { path: "activity-logs", component: ActivityLogsPage, meta: { title: "Activity logs" } },
         { path: "admin", component: AdminPage, meta: { title: "Admin", access: "admin" } },

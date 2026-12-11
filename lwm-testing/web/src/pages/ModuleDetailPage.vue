@@ -23,6 +23,7 @@ import EmptyState from "@/components/EmptyState.vue";
 import Modal from "@/components/Modal.vue";
 import ModuleForm from "@/components/ModuleForm.vue";
 import TestCaseCard from "@/components/TestCaseCard.vue";
+import TestCaseListHeader from "@/components/TestCaseListHeader.vue";
 import UserAvatar from "@/components/UserAvatar.vue";
 import Button from "@/components/ui/Button.vue";
 import { api, ApiError } from "@/lib/api";
@@ -181,7 +182,8 @@ onUnmounted(() => window.clearInterval(timer));
       title="No test cases in this module yet"
       text="Add the first one. Each test case is a short YAML file you can check and run here."
     />
-    <div v-else class="grid gap-5 md:grid-cols-2">
+    <div v-else class="border border-ink/10 bg-paper">
+      <TestCaseListHeader />
       <TestCaseCard
         v-for="testCase in cases"
         :key="testCase.id"

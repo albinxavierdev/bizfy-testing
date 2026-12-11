@@ -7,6 +7,7 @@ import type { IModule, ITestCase } from "@shared/api";
 import EmptyState from "@/components/EmptyState.vue";
 import PageHeader from "@/components/PageHeader.vue";
 import TestCaseCard from "@/components/TestCaseCard.vue";
+import TestCaseListHeader from "@/components/TestCaseListHeader.vue";
 import Button from "@/components/ui/Button.vue";
 import Input from "@/components/ui/Input.vue";
 import { api, ApiError } from "@/lib/api";
@@ -103,6 +104,8 @@ onUnmounted(() => window.clearInterval(timer));
     >
       {{ problem }}
     </p>
+
+    <TestCaseListHeader />
 
     <TestCaseCard
       v-for="testCase in shown"

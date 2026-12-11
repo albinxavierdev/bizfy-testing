@@ -2,10 +2,12 @@
 import { computed, ref } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import {
+  Bug,
   ClipboardList,
   ChevronRight,
   KeyRound,
   Layers,
+  LayoutDashboard,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -36,9 +38,11 @@ const NAV: INavGroup[] = [
   {
     label: "Testing",
     items: [
+      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, access: "user" },
       { to: "/modules", label: "Modules", icon: Layers, access: "user" },
       { to: "/tests", label: "Test cases", icon: ClipboardList, access: "user" },
       { to: "/runs", label: "Runs", icon: Play, access: "user" },
+      { to: "/issues", label: "Open issues", icon: Bug, access: "user" },
     ],
   },
   {
