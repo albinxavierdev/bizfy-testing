@@ -10,6 +10,9 @@ export const MCP_SCOPES = [
   "runs:read",
   "runs:start",
   "runs:stop",
+  "issues:read",
+  "issues:write",
+  "issues:resolve",
 ] as const;
 
 export type TMcpScope = (typeof MCP_SCOPES)[number];

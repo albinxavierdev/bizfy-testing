@@ -11,7 +11,13 @@ import {
   Req,
 } from "@nestjs/common";
 import { aiDraftBodySchema, saveTestCaseBodySchema, validateBodySchema } from "../../shared/api";
-import type { IAiDraftBody, ISaveTestCaseBody, ITestCase, IValidateBody } from "../../shared/api";
+import type {
+  IAiDraftBody,
+  ICaseVersion,
+  ISaveTestCaseBody,
+  ITestCase,
+  IValidateBody,
+} from "../../shared/api";
 import { Access } from "../common/access";
 import { ZodBodyPipe } from "../common/zod-body.pipe";
 import { actor } from "../core/types";
@@ -90,6 +96,12 @@ export class CasesController {
   @Access("user")
   async get(@Param("id", ParseUUIDPipe) id: string): Promise<{ case: ITestCase }> {
     return { case: await this.cases.get(id) };
+  }
+
+  @Get(":id/versions")
+  @Access("user")
+  async versions(@Param("id", ParseUUIDPipe) id: string): Promise<{ versions: ICaseVersion[] }> {
+    return { versions: await this.cases.versions(id) };
   }
 
   @Post()

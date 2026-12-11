@@ -25,6 +25,10 @@ import { MachineTokensController } from "../users/machine-tokens.controller";
 import { MutationProtection } from "../common/mutation-protection";
 import { AuditEventsController } from "../users/audit-events.controller";
 import { AuditEventsService } from "../users/audit-events.service";
+import { DashboardController } from "../dashboard/dashboard.controller";
+import { DashboardService } from "../dashboard/dashboard.service";
+import { IssuesController } from "../issues/issues.controller";
+import { IssuesService } from "../issues/issues.service";
 import { IntegrationsController } from "../system/integrations.controller";
 
 @Global()
@@ -39,6 +43,8 @@ import { IntegrationsController } from "../system/integrations.controller";
     MachineTokensController,
     AuditEventsController,
     IntegrationsController,
+    IssuesController,
+    DashboardController,
   ],
   providers: [
     { provide: CONFIG, useFactory: (): IConfig => loadConfig() },
@@ -61,6 +67,8 @@ import { IntegrationsController } from "../system/integrations.controller";
     AiDraftService,
     MachineTokensService,
     AuditEventsService,
+    IssuesService,
+    DashboardService,
     { provide: APP_GUARD, useClass: AccessGuard },
     { provide: APP_FILTER, useClass: ErrorFilter },
     { provide: APP_INTERCEPTOR, useClass: MutationProtection },

@@ -32,12 +32,16 @@ const SCOPE_LABELS: Record<TMachineTokenScope, string> = {
   "runs:read": "View runs",
   "runs:start": "Start runs",
   "runs:stop": "Stop runs",
+  "issues:read": "View open issues",
+  "issues:write": "Report, comment on and retest issues",
+  "issues:resolve": "Mark issues fixed (admin keys only)",
 };
 
 const SCOPE_GROUPS: { name: string; scopes: TMachineTokenScope[] }[] = [
   { name: "Modules", scopes: ["modules:read", "modules:write", "modules:delete"] },
   { name: "Test cases", scopes: ["cases:read", "cases:write", "cases:delete"] },
   { name: "Runs", scopes: ["runs:read", "runs:start", "runs:stop"] },
+  { name: "Issues", scopes: ["issues:read", "issues:write", "issues:resolve"] },
 ];
 
 const SCOPE_VERBS: Record<TMachineTokenScope, string> = {
@@ -50,6 +54,9 @@ const SCOPE_VERBS: Record<TMachineTokenScope, string> = {
   "runs:read": "View",
   "runs:start": "Start",
   "runs:stop": "Stop",
+  "issues:read": "View",
+  "issues:write": "Report",
+  "issues:resolve": "Resolve",
 };
 
 interface IAccessRow {

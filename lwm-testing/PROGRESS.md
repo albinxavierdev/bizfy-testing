@@ -1,6 +1,6 @@
 # PROGRESS.md — lwm-testing (read first; keep current)
 
-Last updated: 2026-12-09. After every feature or decision, update sections 5, 6a and 8.
+Last updated: 2026-12-11. After every feature or decision, update sections 5, 6a and 8.
 Never put a password, token, API key or personal email in this file.
 Trimmed on 2026-12-09: this file keeps what an agent needs to understand the project, not every past step.
 
@@ -58,15 +58,17 @@ Known gaps: `track` and `setups` need cleanup gateways (none yet); only the late
 
 ## 5. Status
 
-| Area                                                                           | State                                                                                                   |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| Sign-in (email+password), admin/user roles, admin accounts                     | done                                                                                                    |
-| Modules (per-module URL/login), test cases (YAML editor, validate on save)     | done                                                                                                    |
-| Runs: live timeline, screenshots, stop, run list/detail                        | done                                                                                                    |
-| AI test-case writer in the editor (OpenAI key on server only)                  | done — **app feature; not exposed to the MCP, by decision**                                             |
-| API keys (self-service, scoped, expiring), activity logs, idempotency, dry-run | done; keys page has a clean access table and connect tabs for Claude Code, Cursor, Copilot, Antigravity |
-| UI shell redesign (top bar, sidebar, Modules/Tests lists, API keys page)       | done; Runs, Run detail, Test editor, Activity logs, Admin, Module detail still use the old page layouts |
-| Docker image / deploy                                                          | not started (only dev DB is dockerised)                                                                 |
+| Area                                                                                                                                                      | State                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Sign-in (email+password), admin/user roles, admin accounts                                                                                                | done                                                                                                    |
+| Modules (per-module URL/login), test cases (YAML editor, validate on save)                                                                                | done                                                                                                    |
+| Runs: live timeline, screenshots, stop, run list/detail                                                                                                   | done                                                                                                    |
+| AI test-case writer in the editor (OpenAI key on server only)                                                                                             | done — **app feature; not exposed to the MCP, by decision**                                             |
+| API keys (self-service, scoped, expiring), activity logs, idempotency, dry-run                                                                            | done; keys page has a clean access table and connect tabs for Claude Code, Cursor, Copilot, Antigravity |
+| UI shell redesign (top bar, sidebar, Modules/Tests lists, API keys page)                                                                                  | done; Runs, Run detail, Test editor, Activity logs, Admin, Module detail still use the old page layouts |
+| Test-case metadata + version history (description, notes, preconditions, expected result, priority, status, tags, reference link, stats; every save kept) | done, tested live via API; UI not viewed in a browser                                                   |
+| Open issues (report → admin fixes → team retests → verified; full timeline)                                                                               | done, tested live via API (section 6b); UI not viewed in a browser                                      |
+| Docker image / deploy                                                                                                                                     | not started (only dev DB is dockerised)                                                                 |
 
 ## 6. Agent-friendly API (built 2026-12-09, tested live on the Inbox case)
 
@@ -81,6 +83,17 @@ Built so an AI agent can write correct tests without guessing. The MCP wraps eac
 | Module `expectTimeoutSeconds` (default 15), `waitNetworkIdle` | Per-module patience for slow pages (engine `expect_timeout` / `wait_network_idle`)                                                           | module form + engine                 |
 
 Rule: `canManage` on a module means "may change/delete the module itself" (creator or admin). Any member may add cases to any module, edit their own, and run anyone's.
+
+## 6b. Metadata, versions and open issues (built 2026-12-11)
+
+- **Case metadata** (`test_cases` columns, all optional on save; an update that leaves a field out keeps it): `description`, `notes`, `preconditions`, `expectedResult`, `priority` (low..critical), `lifecycle` (draft/active/deprecated), `tags`, `referenceUrl`. Read-only extras on every case: `version`, `stats` (runs, passed, failed, averageMs, lastFailedAt), `openIssues`.
+- **Versions**: every create/update that changes something writes a row in `test_case_versions` (full snapshot + `changeNote` + who). `GET /api/cases/:id/versions`. Nothing is ever deleted from it.
+- **Issues** (`issues`, `issue_events`; `server/issues/`; routes `/api/issues`): status `open` -> (admin `POST :id/fix`) `fixed` ("Ready to retest") -> `POST :id/retest` passed = `closed` ("Verified"), failed = back to `open` (`reopenCount`+1). Any member reports, comments, retests, reopens; **only an admin marks fixed** (`@Access("admin")`). A retest may give a `runId` (result read from `case_results`; the run must have started after the fix) or a manual `result`. Each step is an `issue_events` row (actor, human or agent, note, run, case version). Issue text survives deletion of its case/module (names are copied).
+- **Scopes**: `issues:read`, `issues:write`, `issues:resolve` (fix). Existing keys got `issues:read` only.
+- **Web**: sidebar "Open issues" (`IssuesPage`, `IssueDetailPage`), editor panel `CaseDetailsPanel` (Details / Version history / Issues + Report issue).
+- Not built: attach a screenshot to an issue, email/Slack notice on fix, edit/delete an issue, restore an old version in one click.
+
+- **Dashboard** (2026-12-11; `server/dashboard/`, `GET /api/dashboard`, `web/src/pages/DashboardPage.vue`, first item of the sidebar and the landing page): headline numbers (7-day pass rate, failing cases, open issues, ready to retest), 14-day results chart, module health, failing now, recent runs, issue activity. Role-aware: an admin sees "Needs your fix" (open issues) plus members / active keys / AI-agent actions; a member sees "Ready for you to retest" and their own open reports. Web only: API keys cannot read it (no scope).
 
 ## 6a. Next
 
@@ -98,6 +111,8 @@ Members create a scoped key under **API keys**; the MCP validates it via `GET /a
 
 ## 8. Log (newest first)
 
+- 2026-12-11: Dashboard added (section 6b). Admin view tested through the API (live data), typecheck and web build pass; member view and the page itself not yet viewed in a browser.
+- 2026-12-11: Added case metadata + version history and the Open issues workflow (section 6b), with matching MCP tools. Tested end to end through the API as admin (report, fix, failed retest, fix, passed retest, scope denial for a read-only key); typecheck passes; UI not yet viewed in a browser.
 - 2026-12-09: Built and tested the agent-friendly API (section 6): page snapshot, YAML reference, live validate, short run summary + wait, per-module timeouts; matching MCP tools. The Inbox cases pass.
 - 2026-12-09: API keys page: Team keys table redesigned (Key / Access / Activity / Status; access shown as per-resource verbs, "Full access" badge), and "Connect an MCP client" now has Claude Code, Cursor, GitHub Copilot and Antigravity tabs with logos and a copy button (`McpClientConnect.vue`, `web/src/lib/mcp-clients.ts`); the one-time key modal fills the chosen client's snippet with the real key. Antigravity's config format (`serverUrl`) and Cursor/Copilot paths are from memory: verify once with each client. Typecheck and build pass; not viewed in a browser.
 - 2026-12-09: An AI agent used the MCP to create the "Inbox page loads" case and run it (first run 2/3 failed on guessed selectors, fixed, second run passed). Problems it hit led to section 6. UI shell redesign shipped.

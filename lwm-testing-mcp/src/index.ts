@@ -5,6 +5,7 @@ import { LwmTestingClient } from "./client/lwm-testing.js";
 import { addModuleTools } from "./tools/modules.js";
 import { addTestCaseTools } from "./tools/test-cases.js";
 import { addRunTools } from "./tools/runs.js";
+import { addIssueTools } from "./tools/issues.js";
 
 const config = loadConfig();
 const identitySchema = z.object({
@@ -58,6 +59,7 @@ const client = new LwmTestingClient(config.lwmTestingApiUrl, () => {
 addModuleTools(server, client);
 addTestCaseTools(server, client);
 addRunTools(server, client);
+addIssueTools(server, client);
 
 await server.run({
   transport: "http",

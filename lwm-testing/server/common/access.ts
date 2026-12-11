@@ -60,6 +60,12 @@ function requiredMachineTokenScope(method: string, path: string): TMachineTokenS
       return "runs:start";
     }
   }
+  if (path === "/api/issues" || path.startsWith("/api/issues/")) {
+    if (method === "GET") {
+      return "issues:read";
+    }
+    return path.endsWith("/fix") ? "issues:resolve" : "issues:write";
+  }
   return undefined;
 }
 

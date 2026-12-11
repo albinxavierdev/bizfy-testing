@@ -1,6 +1,6 @@
 # lwm-testing-mcp — PROGRESS.md
 
-Last updated: 2026-12-09. Never put keys or passwords in this file.
+Last updated: 2026-12-11. Never put keys or passwords in this file.
 Previous long version removed on 2026-12-09 for brevity.
 
 ## 1. Goal
@@ -19,13 +19,14 @@ Agent (Claude Code) --MCP + Bearer app key--> lwm-testing-mcp --HTTP + same key-
 - The MCP checks scopes for clear errors; the app enforces roles and ownership.
 - Writes: preview tool → write tool with `confirm: true`; every call sends `Idempotency-Key` and `X-Request-Id`; the app audits it (Activity logs).
 - Stack: TypeScript, `@prefecthq/fastmcp-ts`, zod. Stateless HTTP on `/mcp`, health on `/health`. Entry `src/index.ts`, tools in `src/tools/`, API client in `src/client/lwm-testing.ts`.
-- Scopes: `modules:read|write|delete`, `cases:read|write|delete`, `runs:read|start|stop`.
+- Scopes: `modules:read|write|delete`, `cases:read|write|delete`, `runs:read|start|stop`, `issues:read|write|resolve`.
 
-## 3. Tools (23)
+## 3. Tools (31)
 
 Modules: `list_modules`, `inspect_page`, `get_module`, `preview_create_module`, `create_module`, `preview_update_module`, `update_module`, `delete_module`.
 Test cases: `list_test_cases`, `get_yaml_reference`, `get_test_case`, `validate_test_yaml`, `preview_create_test_case`, `create_test_case`, `preview_update_test_case`, `update_test_case`, `delete_test_case`.
 Runs: `list_runs`, `get_run` (summary by default), `wait_for_run`, `start_module_run`, `start_test_run`, `stop_run`.
+Issues: `list_issues`, `get_issue`, `report_issue`, `comment_on_issue`, `mark_issue_fixed` (admin key + `issues:resolve`), `retest_issue` (pass a `runId` or a `result`), `reopen_issue`. History: `get_test_case_history`. Create/update/preview of cases also take the metadata fields (description, notes, preconditions, expectedResult, priority, lifecycle, tags, referenceUrl, changeNote).
 Deletes, stop and updates need `confirm: true`.
 
 ## 4. Run locally
@@ -78,6 +79,8 @@ Still rough (next):
 Deploy as a private container (`Dockerfile` present), `LWM_TESTING_API_URL` = the app's private API URL, TLS at the proxy, secrets from env only. Keep the MCP private unless public access is deliberate. Testing setup used ngrok in front of the app only; the MCP needs no tunnel.
 
 ## 8. Log
+
+- 2026-12-11: Added the issue tools and case history/metadata (app section 6b). Typecheck passes; the new tools were not called through a live MCP client yet (the app routes behind them were tested with keys).
 
 - 2026-12-09: Verified auth and tools locally with a real key; added Dockerfile and `.dockerignore`. An agent created, updated and ran two Inbox cases through the MCP; the problems it hit led to `inspect_page`, `get_yaml_reference`, `wait_for_run`, short `get_run`, live validation and diffs (23 tools now).
 - 2026-12-08: App-issued keys authenticate directly; scope checks; API Keys and Activity Logs shipped in the app.

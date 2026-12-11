@@ -55,6 +55,13 @@ export const CASE_RESULT_STATUSES = [
 export const caseResultStatusSchema = z.enum(CASE_RESULT_STATUSES);
 export type TCaseResultStatus = z.infer<typeof caseResultStatusSchema>;
 
+export const CASE_PRIORITIES = ["low", "medium", "high", "critical"] as const;
+export const casePrioritySchema = z.enum(CASE_PRIORITIES);
+export type TCasePriority = z.infer<typeof casePrioritySchema>;
+export const CASE_LIFECYCLES = ["draft", "active", "deprecated"] as const;
+export const caseLifecycleSchema = z.enum(CASE_LIFECYCLES);
+export type TCaseLifecycle = z.infer<typeof caseLifecycleSchema>;
+
 export const moduleSchema = z.object({
   id: z.string(),
   slug: z.string(),
@@ -133,12 +140,48 @@ export const testCaseSchema = z.object({
   running: z.boolean(),
   // The last results, oldest first.
   history: z.array(caseResultStatusSchema),
+  // Metadata the team keeps about the case (the YAML stays the single source of what runs).
+  description: z.string(),
+  notes: z.string(),
+  preconditions: z.string(),
+  expectedResult: z.string(),
+  priority: casePrioritySchema,
+  lifecycle: caseLifecycleSchema,
+  tags: z.array(z.string()),
+  referenceUrl: z.string(),
+  // Grows by one each time the case is changed; every version is kept (see the versions list).
+  version: z.number(),
+  // Numbers kept by the server from the stored results.
+  stats: z.object({
+    runs: z.number(),
+    passed: z.number(),
+    failed: z.number(),
+    averageMs: z.number().nullable(),
+    lastFailedAt: z.string().nullable(),
+  }),
+  openIssues: z.number(),
 });
 export type ITestCase = z.infer<typeof testCaseSchema>;
+const caseTagSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9][a-z0-9-]{0,29}$/, "Tags use lowercase letters, digits and dashes");
+// Metadata is optional: on an update, what is left out is kept as it is.
 export const saveTestCaseBodySchema = z.object({
   moduleId: z.string().uuid(),
   name: z.string().trim().min(1).max(120),
   yaml: z.string().min(1).max(200_000),
+  description: z.string().trim().max(2_000).optional(),
+  notes: z.string().trim().max(5_000).optional(),
+  preconditions: z.string().trim().max(2_000).optional(),
+  expectedResult: z.string().trim().max(2_000).optional(),
+  priority: casePrioritySchema.optional(),
+  lifecycle: caseLifecycleSchema.optional(),
+  tags: z.array(caseTagSchema).max(12).optional(),
+  referenceUrl: z.union([z.literal(""), z.url()]).optional(),
+  // Why this version exists; shown in the case's history.
+  changeNote: z.string().trim().max(500).optional(),
 });
 export type ISaveTestCaseBody = z.infer<typeof saveTestCaseBodySchema>;
 // moduleId: with ?live=1, the module whose live site the targets are checked on.
@@ -153,6 +196,24 @@ export const validateAnswerSchema = z.object({
   tier: z.string().nullable(),
   tests: z.array(z.string()),
 });
+export const caseVersionSchema = z.object({
+  version: z.number(),
+  name: z.string(),
+  yaml: z.string(),
+  description: z.string(),
+  notes: z.string(),
+  preconditions: z.string(),
+  expectedResult: z.string(),
+  priority: casePrioritySchema,
+  lifecycle: caseLifecycleSchema,
+  tags: z.array(z.string()),
+  referenceUrl: z.string(),
+  changeNote: z.string(),
+  changedByName: z.string(),
+  createdAt: z.string(),
+});
+export type ICaseVersion = z.infer<typeof caseVersionSchema>;
+export const caseVersionsAnswerSchema = z.object({ versions: z.array(caseVersionSchema) });
 export const testCasesAnswerSchema = z.object({ cases: z.array(testCaseSchema) });
 export const testCaseAnswerSchema = z.object({ case: testCaseSchema });
 
@@ -211,6 +272,9 @@ export const MACHINE_TOKEN_SCOPES = [
   "runs:read",
   "runs:start",
   "runs:stop",
+  "issues:read",
+  "issues:write",
+  "issues:resolve",
 ] as const;
 export const machineTokenScopeSchema = z.enum(MACHINE_TOKEN_SCOPES);
 export type TMachineTokenScope = z.infer<typeof machineTokenScopeSchema>;
@@ -237,7 +301,7 @@ export const createMachineTokenBodySchema = z.object({
   scopes: z
     .array(machineTokenScopeSchema)
     .min(1)
-    .default(["modules:read", "cases:read", "runs:read"]),
+    .default(["modules:read", "cases:read", "runs:read", "issues:read"]),
 });
 export type ICreateMachineTokenBody = z.infer<typeof createMachineTokenBodySchema>;
 
@@ -290,3 +354,165 @@ export const auditEventsAnswerSchema = z.object({
   events: z.array(auditEventSchema),
   total: z.number().int().nonnegative(),
 });
+
+/* ---- Open issues: a failed test, reported by a member, fixed by an admin, retested by the team ---- */
+
+export const ISSUE_STATUSES = ["open", "fixed", "closed"] as const;
+export const issueStatusSchema = z.enum(ISSUE_STATUSES);
+export type TIssueStatus = z.infer<typeof issueStatusSchema>;
+export const ISSUE_SEVERITIES = ["low", "medium", "high", "critical"] as const;
+export const issueSeveritySchema = z.enum(ISSUE_SEVERITIES);
+export type TIssueSeverity = z.infer<typeof issueSeveritySchema>;
+export const ISSUE_EVENT_KINDS = [
+  "opened",
+  "comment",
+  "fixed",
+  "retest_passed",
+  "retest_failed",
+  "reopened",
+] as const;
+export const issueEventKindSchema = z.enum(ISSUE_EVENT_KINDS);
+export type TIssueEventKind = z.infer<typeof issueEventKindSchema>;
+
+export const issueSchema = z.object({
+  id: z.string(),
+  number: z.number(),
+  title: z.string(),
+  description: z.string(),
+  severity: issueSeveritySchema,
+  status: issueStatusSchema,
+  caseId: z.string().nullable(),
+  caseName: z.string(),
+  moduleId: z.string().nullable(),
+  moduleName: z.string(),
+  runId: z.string().nullable(),
+  failedStep: z.string(),
+  reportedByName: z.string(),
+  fixedByName: z.string().nullable(),
+  fixedAt: z.string().nullable(),
+  fixNote: z.string(),
+  // The case version that was current when the admin marked it fixed.
+  fixedInVersion: z.number().nullable(),
+  closedAt: z.string().nullable(),
+  reopenCount: z.number(),
+  commentCount: z.number(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type IIssue = z.infer<typeof issueSchema>;
+
+export const issueEventSchema = z.object({
+  id: z.string(),
+  kind: issueEventKindSchema,
+  actorName: z.string(),
+  actorType: z.enum(["human", "agent"]),
+  note: z.string(),
+  runId: z.string().nullable(),
+  caseVersion: z.number().nullable(),
+  createdAt: z.string(),
+});
+export type IIssueEvent = z.infer<typeof issueEventSchema>;
+
+export const issuesQuerySchema = z.object({
+  status: issueStatusSchema.optional(),
+  moduleId: z.string().uuid().optional(),
+  caseId: z.string().uuid().optional(),
+  search: z.string().trim().max(100).default(""),
+});
+export type IIssuesQuery = z.infer<typeof issuesQuerySchema>;
+export const issueCountsSchema = z.object({
+  open: z.number(),
+  fixed: z.number(),
+  closed: z.number(),
+});
+export const issuesAnswerSchema = z.object({
+  issues: z.array(issueSchema),
+  counts: issueCountsSchema,
+});
+export const issueAnswerSchema = z.object({
+  issue: issueSchema,
+  events: z.array(issueEventSchema),
+});
+
+export const createIssueBodySchema = z.object({
+  caseId: z.string().uuid(),
+  title: z.string().trim().min(3).max(160),
+  description: z.string().trim().max(5_000).default(""),
+  severity: issueSeveritySchema.default("medium"),
+  // The failing run, if there is one; the failed step is read from it when not given.
+  runId: z.string().trim().min(1).max(100).optional(),
+  failedStep: z.string().trim().max(300).optional(),
+});
+export type ICreateIssueBody = z.infer<typeof createIssueBodySchema>;
+export const issueNoteBodySchema = z.object({ note: z.string().trim().min(1).max(2_000) });
+export type IIssueNoteBody = z.infer<typeof issueNoteBodySchema>;
+export const retestIssueBodySchema = z
+  .object({
+    // Give the run that retested it (the result is read from it), or state the result yourself.
+    runId: z.string().trim().min(1).max(100).optional(),
+    result: z.enum(["passed", "failed"]).optional(),
+    note: z.string().trim().max(2_000).default(""),
+  })
+  .refine((body) => body.runId !== undefined || body.result !== undefined, {
+    message: 'Give the "runId" of the retest, or its "result".',
+  });
+export type IRetestIssueBody = z.infer<typeof retestIssueBodySchema>;
+
+/* ---- Dashboard: one read-only summary for everyone; admins get a few extra figures ---- */
+
+export const dashboardAnswerSchema = z.object({
+  totals: z.object({
+    modules: z.number(),
+    cases: z.number(),
+    // Share of results that passed in the last 7 days; null when nothing ran.
+    passRate7d: z.number().nullable(),
+    runs7d: z.number(),
+    openIssues: z.number(),
+    readyToRetest: z.number(),
+    // Cases whose latest result is a failure.
+    failingCases: z.number(),
+    neverRunCases: z.number(),
+  }),
+  // The last 14 days, oldest first, one entry per day.
+  trend: z.array(z.object({ day: z.string(), passed: z.number(), failed: z.number() })),
+  failing: z.array(
+    z.object({
+      caseId: z.string(),
+      name: z.string(),
+      moduleName: z.string(),
+      failedAt: z.string(),
+      openIssues: z.number(),
+    }),
+  ),
+  recentRuns: z.array(runRecordSchema),
+  // Admins: open issues to fix. Members: issues fixed and waiting for a retest.
+  queue: z.object({ kind: z.enum(["fix", "retest"]), issues: z.array(issueSchema) }),
+  mine: z.object({ reportedOpen: z.number(), runsStarted7d: z.number() }),
+  modules: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      cases: z.number(),
+      passing: z.number(),
+      failing: z.number(),
+      neverRun: z.number(),
+      openIssues: z.number(),
+    }),
+  ),
+  activity: z.array(
+    z.object({
+      issueId: z.string(),
+      issueNumber: z.number(),
+      issueTitle: z.string(),
+      kind: issueEventKindSchema,
+      actorName: z.string(),
+      actorType: z.enum(["human", "agent"]),
+      createdAt: z.string(),
+    }),
+  ),
+  // Admin only, otherwise null.
+  admin: z
+    .object({ members: z.number(), activeKeys: z.number(), agentActions7d: z.number() })
+    .nullable(),
+});
+export type IDashboard = z.infer<typeof dashboardAnswerSchema>;

@@ -145,6 +145,82 @@ const MIGRATIONS: readonly string[] = [
   `ALTER TABLE modules
      ADD COLUMN expect_timeout_seconds integer,
      ADD COLUMN wait_network_idle boolean NOT NULL DEFAULT false;`,
+  `ALTER TABLE test_cases
+     ADD COLUMN description     text NOT NULL DEFAULT '',
+     ADD COLUMN notes           text NOT NULL DEFAULT '',
+     ADD COLUMN preconditions   text NOT NULL DEFAULT '',
+     ADD COLUMN expected_result text NOT NULL DEFAULT '',
+     ADD COLUMN priority        text NOT NULL DEFAULT 'medium' CHECK (priority IN ('low', 'medium', 'high', 'critical')),
+     ADD COLUMN lifecycle       text NOT NULL DEFAULT 'active' CHECK (lifecycle IN ('draft', 'active', 'deprecated')),
+     ADD COLUMN tags            text[] NOT NULL DEFAULT '{}',
+     ADD COLUMN reference_url   text NOT NULL DEFAULT '',
+     ADD COLUMN version         integer NOT NULL DEFAULT 1;
+   CREATE TABLE test_case_versions (
+     case_id         uuid NOT NULL REFERENCES test_cases(id) ON DELETE CASCADE,
+     version         integer NOT NULL,
+     name            text NOT NULL,
+     yaml            text NOT NULL,
+     description     text NOT NULL,
+     notes           text NOT NULL,
+     preconditions   text NOT NULL,
+     expected_result text NOT NULL,
+     priority        text NOT NULL,
+     lifecycle       text NOT NULL,
+     tags            text[] NOT NULL,
+     reference_url   text NOT NULL,
+     change_note     text NOT NULL DEFAULT '',
+     changed_by_name text NOT NULL,
+     created_at      timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (case_id, version)
+   );
+   INSERT INTO test_case_versions
+     (case_id, version, name, yaml, description, notes, preconditions, expected_result,
+      priority, lifecycle, tags, reference_url, change_note, changed_by_name, created_at)
+   SELECT c.id, 1, c.name, c.yaml, c.description, c.notes, c.preconditions, c.expected_result,
+      c.priority, c.lifecycle, c.tags, c.reference_url, 'Existing case', COALESCE(u.name, 'Former member'), c.updated_at
+   FROM test_cases c LEFT JOIN users u ON u.id = c.owner_id;`,
+  `CREATE TABLE issues (
+     id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     number           serial NOT NULL UNIQUE,
+     case_id          uuid REFERENCES test_cases(id) ON DELETE SET NULL,
+     case_name        text NOT NULL,
+     module_id        uuid REFERENCES modules(id) ON DELETE SET NULL,
+     module_name      text NOT NULL,
+     title            text NOT NULL,
+     description      text NOT NULL DEFAULT '',
+     severity         text NOT NULL CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+     status           text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'fixed', 'closed')),
+     run_id           text REFERENCES runs(id) ON DELETE SET NULL,
+     failed_step      text NOT NULL DEFAULT '',
+     reported_by      uuid REFERENCES users(id) ON DELETE SET NULL,
+     reported_by_name text NOT NULL,
+     fixed_by_name    text,
+     fixed_at         timestamptz,
+     fix_note         text NOT NULL DEFAULT '',
+     fixed_in_version integer,
+     closed_at        timestamptz,
+     reopen_count     integer NOT NULL DEFAULT 0,
+     created_at       timestamptz NOT NULL DEFAULT now(),
+     updated_at       timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE INDEX issues_status_idx ON issues(status, updated_at DESC);
+   CREATE INDEX issues_case_idx ON issues(case_id);
+   CREATE TABLE issue_events (
+     id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     issue_id     uuid NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+     kind         text NOT NULL,
+     actor_id     uuid REFERENCES users(id) ON DELETE SET NULL,
+     actor_name   text NOT NULL,
+     actor_type   text NOT NULL CHECK (actor_type IN ('human', 'agent')),
+     note         text NOT NULL DEFAULT '',
+     run_id       text,
+     case_version integer,
+     created_at   timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE INDEX issue_events_issue_idx ON issue_events(issue_id, created_at);
+   UPDATE machine_tokens SET scopes = scopes || '{issues:read}';
+   ALTER TABLE machine_tokens
+     ALTER COLUMN scopes SET DEFAULT '{modules:read,modules:write,modules:delete,cases:read,cases:write,cases:delete,runs:read,runs:start,runs:stop,issues:read,issues:write,issues:resolve}';`,
 ];
 
 export class Database {
