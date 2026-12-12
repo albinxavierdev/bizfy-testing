@@ -1,0 +1,19 @@
+node_modules/
+dist/
+
+# Local environment files; keep the template tracked.
+.env
+.env.*
+!.env.example
+
+# Logs and temporary files.
+*.log
+npm-debug.log*
+*.tmp
+*.temp
+
+# Local editor and operating-system files.
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

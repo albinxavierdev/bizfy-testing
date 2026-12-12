@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/*
+ * Brand and neutrals:
+ *   brand  #6C3BFF  purple  – primary actions, active state, links
+ *   paper  #FFFFFF  white   – backgrounds
+ *   ink    #17172B  navy    – text, headings
+ * Status colours carry the result of a run, and only that: green passed, red failed,
+ * amber flaky / needs a look. A running test is brand purple.
+ */
+@theme {
+  --color-brand: #6c3bff;
+  --color-paper: #ffffff;
+  --color-ink: #17172b;
+  --color-pass: #16a34a;
+  --color-fail: #dc2626;
+  --color-flaky: #d97706;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Sharp UI: no rounded corners anywhere (circles for avatars use rounded-full). */
+  --radius-card: 0;
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--color-brand) 25%, transparent);
+  }
+}
